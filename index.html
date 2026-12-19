@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A responsive 3D personal profile card." />
+  <title>Profile Card</title>
+  <link rel="preconnect" href="https://unpkg.com" />
+  <style>
+    :root {
+      --page: #f1f4ff;
+      --page-accent: #d7e6ff;
+      --surface: rgba(255, 255, 255, 0.62);
+      --surface-border: rgba(255, 255, 255, 0.82);
+      --text: #17213a;
+      --muted: #61708f;
+      --primary: #5d43e9;
+      --secondary: #00a8a8;
+      --chip: rgba(93, 67, 233, 0.1);
+      --toggle: #ffffff;
+      --shadow: 0 24px 70px rgba(57, 67, 122, 0.2);
+    }
+
+    body.dark {
+      --page: #0a1020;
+      --page-accent: #152a48;
+      --surface: rgba(19, 29, 52, 0.72);
+      --surface-border: rgba(173, 198, 255, 0.16);
+      --text: #edf2ff;
+      --muted: #a9b8d6;
+      --primary: #9a8cff;
+      --secondary: #4ce0d2;
+      --chip: rgba(154, 140, 255, 0.16);
+      --toggle: #17213a;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { color-scheme: light; }
+    html:has(body.dark) { color-scheme: dark; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 15%, var(--page-accent), transparent 28rem),
+        radial-gradient(circle at 88% 83%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 30rem),
+        var(--page);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: background 350ms ease, color 350ms ease;
+    }
+
+    body.intro-active { overflow: hidden; }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.75;
+      transition: opacity 350ms ease;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .intro {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      padding: 1.5rem;
+      background: rgba(7, 12, 28, 0.46);
+      place-items: center;
+      transition: opacity 600ms ease, visibility 600ms ease;
+    }
+
+    .intro.is-leaving {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .intro-panel {
+      position: relative;
+      width: min(100%, 590px);
+      overflow: hidden;
+      padding: clamp(2rem, 7vw, 4rem);
+      border: 1px solid rgba(205, 218, 255, 0.32);
+      border-radius: 28px;
+      color: #f5f7ff;
+      background: linear-gradient(145deg, rgba(17, 28, 57, 0.93), rgba(32, 20, 72, 0.92));
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    .intro-panel::before {
+      position: absolute;
+      inset: -30% 25% auto -10%;
+      height: 180px;
+      border-radius: 50%;
+      background: rgba(76, 224, 210, 0.16);
+      content: "";
+      filter: blur(20px);
+    }
+
+    .intro-content { position: relative; }
+
+    .intro h2 {
+      max-width: 10ch;
+      margin: 0 auto;
+      font-size: clamp(2.1rem, 7vw, 4.25rem);
+      letter-spacing: -0.075em;
+      line-height: 0.95;
+    }
+
+    .intro h2 + .start-button { margin-top: 1.75rem; }
+
+    .start-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      min-height: 52px;
+      padding: 0.8rem 1.25rem;
+      border: 0;
+      border-radius: 999px;
+      color: #111938;
+      background: linear-gradient(135deg, #7cf4e7, #a99fff);
+      box-shadow: 0 11px 26px rgba(125, 234, 226, 0.22);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 850;
+      transition: transform 180ms ease, filter 180ms ease;
+    }
+
+    .start-button:hover { filter: brightness(1.07); transform: translateY(-2px); }
+    .start-button:focus-visible { outline: 3px solid #ffffff; outline-offset: 4px; }
+    .start-button:disabled { cursor: wait; opacity: 0.75; transform: none; }
+
+
+    .profile-card {
+      position: relative;
+      width: min(100%, 780px);
+      overflow: hidden;
+      border: 1px solid var(--surface-border);
+      border-radius: 30px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: background 350ms ease, border-color 350ms ease, box-shadow 350ms ease;
+    }
+
+    .profile-card::after {
+      position: absolute;
+      right: -75px;
+      bottom: -105px;
+      width: 230px;
+      height: 230px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--secondary) 44%, transparent), color-mix(in srgb, var(--primary) 36%, transparent));
+      content: "";
+      filter: blur(8px);
+      opacity: 0.52;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 1.35rem;
+      right: 1.35rem;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .profile-links {
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.25rem;
+      border: 1px solid var(--surface-border);
+      border-radius: 999px;
+      background: var(--toggle);
+      box-shadow: 0 5px 18px rgba(23, 33, 58, 0.08);
+    }
+
+    .profile-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      min-height: 32px;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 750;
+      text-decoration: none;
+      transition: color 180ms ease, background 180ms ease;
+    }
+
+    .profile-link:hover {
+      color: var(--primary);
+      background: var(--chip);
+    }
+
+    .profile-link:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--primary) 48%, transparent);
+      outline-offset: 2px;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 42px;
+      padding: 0.45rem 0.75rem;
+      border: 1px solid var(--surface-border);
+      border-radius: 999px;
+      color: var(--text);
+      background: var(--toggle);
+      box-shadow: 0 5px 18px rgba(23, 33, 58, 0.08);
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      transition: transform 180ms ease, background 350ms ease, color 350ms ease;
+    }
+
+    .theme-toggle:hover { transform: translateY(-2px); }
+    .theme-toggle:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 48%, transparent); outline-offset: 3px; }
+    .theme-icon { width: 1.25rem; text-align: center; font-size: 1rem; }
+
+    .card-content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(176px, 0.8fr) 1.55fr;
+      gap: clamp(2rem, 6vw, 4.5rem);
+      align-items: center;
+      padding: clamp(2rem, 7vw, 4.7rem);
+    }
+
+    .identity { text-align: center; }
+
+    .work-mark {
+      display: grid;
+      gap: 0.25rem;
+      margin-bottom: 1.35rem;
+      padding: 1.45rem 1rem;
+      border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+      border-radius: 22px;
+      background: linear-gradient(140deg, var(--chip), color-mix(in srgb, var(--secondary) 13%, transparent));
+      box-shadow: 0 14px 30px color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+
+    .work-mark__label {
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .work-mark strong {
+      color: var(--text);
+      font-size: 1.55rem;
+      letter-spacing: -0.06em;
+    }
+
+    .work-mark__client {
+      color: var(--secondary);
+      font-size: 0.8rem;
+      font-weight: 750;
+    }
+
+    .availability {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 650;
+    }
+
+    .availability::before {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: #35c987;
+      box-shadow: 0 0 0 4px rgba(53, 201, 135, 0.18);
+      content: "";
+    }
+
+    .eyebrow {
+      margin: 0 0 0.7rem;
+      color: var(--primary);
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 15ch;
+      margin: 0;
+      color: var(--text);
+      font-size: clamp(2.1rem, 5vw, 3.8rem);
+      letter-spacing: -0.065em;
+      line-height: 0.96;
+    }
+
+    .role {
+      margin: 1rem 0 0;
+      color: var(--secondary);
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      font-weight: 750;
+    }
+
+    .bio {
+      max-width: 45ch;
+      margin: 1.1rem 0 1.7rem;
+      color: var(--muted);
+      font-size: 0.98rem;
+      line-height: 1.7;
+    }
+
+    .skills-heading {
+      margin: 0 0 0.75rem;
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .skills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .skills li {
+      padding: 0.6rem 0.85rem;
+      border: 1px solid color-mix(in srgb, var(--primary) 15%, transparent);
+      border-radius: 999px;
+      color: var(--primary);
+      background: var(--chip);
+      font-size: 0.88rem;
+      font-weight: 750;
+      transition: transform 180ms ease, background 350ms ease;
+    }
+
+    .skills li:hover { transform: translateY(-3px); }
+
+    @media (max-width: 620px) {
+      main { padding: 1rem; }
+      .profile-card { border-radius: 24px; }
+      .card-content {
+        grid-template-columns: 1fr;
+        gap: 1.8rem;
+        padding: 6.25rem 1.7rem 2.25rem;
+      }
+      .topbar { top: 1rem; right: 1rem; left: 1rem; justify-content: space-between; }
+      .profile-link { padding-inline: 0.45rem; }
+      .identity { text-align: left; }
+      .work-mark { margin-bottom: 1rem; padding: 1rem; }
+      h1 { max-width: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+      #scene { display: none; }
+    }
+  </style>
+</head>
+<body class="intro-active">
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <section class="intro" id="intro" aria-labelledby="intro-title">
+    <div class="intro-panel">
+      <div class="intro-content">
+        <h2 id="intro-title">Hey there, I'm Firoz.</h2>
+        <button class="start-button" id="startProfile" type="button">Check me out <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </section>
+  <noscript><style>body.intro-active { overflow-y: auto; } #intro { display: none; }</style></noscript>
+
+  <main>
+    <article class="profile-card" aria-labelledby="profile-name">
+      <div class="topbar">
+        <nav class="profile-links" aria-label="Professional profiles">
+          <a class="profile-link" href="https://www.linkedin.com/in/firoz-shaik-711384250/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
+        </nav>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+          <span id="themeLabel">Dark mode</span>
+        </button>
+      </div>
+
+      <div class="card-content">
+        <div class="identity">
+          <div class="work-mark" aria-label="Current work context">
+            <span class="work-mark__label">Currently at</span>
+            <strong>HCLTech</strong>
+            <span class="work-mark__client">Supporting Dell</span>
+          </div>
+          <p class="availability">Available for new projects</p>
+        </div>
+
+        <div class="details">
+          <p class="eyebrow">Personal profile</p>
+          <h1 id="profile-name">Shaik Firoz</h1>
+          <p class="role">Full Stack Java Developer</p>
+          <p class="bio">At HCLTech, I support Dell's Moogsoft platform—an AIOps product that reduces IT operations noise by correlating relevant events and incidents into concise, actionable situations for teams to resolve.</p>
+          <p class="skills-heading">Technical skills</p>
+          <ul class="skills" aria-label="Technical skills">
+            <li>Java</li>
+            <li>MySQL</li>
+            <li>Linux</li>
+            <li>ReactJS</li>
+            <li>Node.js</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <!-- Three.js is loaded from a CDN as requested. -->
+  <script src="https://unpkg.com/three@0.161.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      const root = document.body;
+      const toggle = document.getElementById('themeToggle');
+      const label = document.getElementById('themeLabel');
+      const icon = toggle.querySelector('.theme-icon');
+      const intro = document.getElementById('intro');
+      const startProfile = document.getElementById('startProfile');
+      const savedTheme = localStorage.getItem('profile-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+      function enterProfile() {
+        if (!intro || intro.classList.contains('is-leaving')) return;
+        startProfile.disabled = true;
+        startProfile.firstChild.textContent = 'Opening profile ';
+        intro.classList.add('is-leaving');
+        root.classList.remove('intro-active');
+        window.setTimeout(() => {
+          intro.setAttribute('aria-hidden', 'true');
+          intro.remove();
+          toggle.focus();
+        }, 650);
+      }
+
+      startProfile.addEventListener('click', enterProfile);
+
+      function setTheme(theme) {
+        const isDark = theme === 'dark';
+        root.classList.toggle('dark', isDark);
+        toggle.setAttribute('aria-pressed', String(isDark));
+        toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        label.textContent = isDark ? 'Light mode' : 'Dark mode';
+        icon.textContent = isDark ? '☀' : '☾';
+        localStorage.setItem('profile-theme', theme);
+        if (window.profileScene) window.profileScene.updateColors(isDark);
+      }
+
+      setTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+      toggle.addEventListener('click', () => setTheme(root.classList.contains('dark') ? 'light' : 'dark'));
+
+      if (!window.THREE || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      const canvas = document.getElementById('scene');
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+      camera.position.set(0, 0, 9);
+
+      const group = new THREE.Group();
+      group.position.set(3.1, -0.7, -1.2);
+      scene.add(group);
+
+      const knot = new THREE.Mesh(
+        new THREE.TorusKnotGeometry(1.2, 0.28, 150, 24),
+        new THREE.MeshBasicMaterial({ color: 0x5d43e9, wireframe: true, transparent: true, opacity: 0.28 })
+      );
+      group.add(knot);
+
+      const particlesGeometry = new THREE.BufferGeometry();
+      const points = 110;
+      const positions = new Float32Array(points * 3);
+      for (let i = 0; i < positions.length; i += 3) {
+        positions[i] = (Math.random() - 0.5) * 13;
+        positions[i + 1] = (Math.random() - 0.5) * 9;
+        positions[i + 2] = (Math.random() - 0.5) * 5;
+      }
+      particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const particles = new THREE.Points(
+        particlesGeometry,
+        new THREE.PointsMaterial({ color: 0x00a8a8, size: 0.035, transparent: true, opacity: 0.78 })
+      );
+      scene.add(particles);
+
+      function resize() {
+        const { innerWidth: width, innerHeight: height } = window;
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        group.position.x = width < 620 ? 2.25 : 3.1;
+      }
+
+      const profileScene = {
+        updateColors(isDark) {
+          knot.material.color.set(isDark ? 0x9a8cff : 0x5d43e9);
+          particles.material.color.set(isDark ? 0x4ce0d2 : 0x00a8a8);
+        }
+      };
+      window.profileScene = profileScene;
+      profileScene.updateColors(root.classList.contains('dark'));
+      resize();
+      window.addEventListener('resize', resize);
+
+      function animate(time) {
+        const t = time * 0.001;
+        knot.rotation.x = t * 0.22;
+        knot.rotation.y = t * 0.34;
+        group.position.y = -0.7 + Math.sin(t * 0.7) * 0.18;
+        particles.rotation.z = t * 0.018;
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
